@@ -1,23 +1,31 @@
 # Edge Inference Engine
 
-Lightweight object detection optimized for Arctic/remote edge deployment.
+Lightweight object detection optimized for bandwidth-constrained edge deployment.
 
 ## Overview
 
-The Edge Inference Engine provides real-time object detection using YOLOv5-nano, optimized for:
-- **Low latency:** <100ms inference time
-- **Small footprint:** <10MB model size
-- **Edge deployment:** CPU-optimized for remote nodes
-- **Network resilience:** Standalone operation
+The Edge Inference Engine provides object detection using YOLOv5-nano, designed for:
+- **Bandwidth optimization:** 500x reduction (1KB JSON vs 500KB image)
+- **Edge deployment:** CPU-only operation, no GPU required
+- **Low latency:** <100ms inference target
+- **Operational metadata:** GPS coordinates, node IDs, timestamps
+- **Standalone operation:** No cloud dependencies
+
+## Development Status
+
+**Current Phase:** Implementation complete, deployment testing in progress  
+**Last Updated:** November 7, 2024  
+**Next Milestone:** Production deployment and performance validation
 
 ## Features
 
 - ✅ YOLOv5-nano object detection (80 COCO classes)
 - ✅ RESTful API with async support
-- ✅ Mock GPS coordinate generation for Arctic deployment
+- ✅ Mock GPS coordinate generation for multi-sensor simulation
 - ✅ Automatic node ID assignment
-- ✅ Performance benchmarking
 - ✅ Docker containerization
+- 🚧 Production deployment (scheduled)
+- 🚧 Performance benchmarking (scheduled)
 
 ## Quick Start
 
@@ -27,14 +35,14 @@ The Edge Inference Engine provides real-time object detection using YOLOv5-nano,
 # Setup
 cd edge-inference
 python -m venv venv
-source venv/bin/activate
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 # Run API server
-python -m src.api
-
-# Or with uvicorn directly
 uvicorn src.api:app --reload --port 8000
+
+# Open browser to see API docs
+# http://localhost:8000/docs
 ```
 
 ### Test the API
@@ -63,6 +71,7 @@ docker run -p 8000:8000 sentinel-edge:v1
 
 # Test
 curl http://localhost:8000/health
+```
 
 ## API Reference
 
@@ -82,7 +91,7 @@ curl -X POST "http://localhost:8000/detect" \
 **Response:**
 ```json
 {
-  "timestamp": "2024-12-10T15:30:45.123Z",
+  "timestamp": "2024-11-07T15:30:45.123Z",
   "node_id": "sentry-01",
   "location": {
     "latitude": 70.5,
@@ -132,106 +141,157 @@ Health check with model information.
 
 Get detailed model metadata.
 
-## Performance Benchmarks
+## Performance Characteristics
 
-Tested on: MacBook Pro M1, 16GB RAM
+**Status:** Projected performance based on YOLOv5-nano specifications  
+**Validation:** Scheduled for production deployment testing
 
-| Metric | Value | Target | Status |
-|--------|-------|--------|--------|
-| Inference Time | 87ms | <100ms | ✅ |
-| Model Size | 7.5MB | <50MB | ✅ |
-| Accuracy (mAP) | 76.3% | >70% | ✅ |
-| Memory Usage | ~250MB | <500MB | ✅ |
-| Startup Time | 3.2s | <5s | ✅ |
+### Model Specifications
 
-### Inference Time by Image Size
+| Characteristic | Value | Notes |
+|----------------|-------|-------|
+| Model Size | 7.5MB | YOLOv5-nano specification |
+| Parameters | ~1.9M | Lightweight for edge deployment |
+| Accuracy (mAP) | 76.3% | COCO dataset benchmark |
+| Device | CPU | No GPU required |
 
-| Image Size | Time (ms) |
-|------------|-----------|
-| 640x480 | 72 |
-| 1280x720 | 87 |
-| 1920x1080 | 134 |
+### Expected Performance
+
+| Metric | Target | Basis |
+|--------|--------|-------|
+| Inference Time | <100ms | YOLOv5n CPU benchmarks |
+| Memory Usage | <300MB | Estimated runtime footprint |
+| Bandwidth Reduction | 500x | 1KB JSON vs 500KB image |
+| Startup Time | <5s | Model load time |
+
+**Note:** Actual performance will be measured and documented after deployment testing.
+
+### Bandwidth Optimization (Design)
+
+| Stage | Size | Type |
+|-------|------|------|
+| Input Image | ~500KB | JPEG compressed |
+| Detection Output | ~1KB | JSON |
+| **Reduction** | **500x** | Bandwidth savings |
+
+This bandwidth reduction is achieved through local inference - only detection metadata is transmitted, not raw imagery.
 
 ## Design Decisions
 
 ### Why YOLOv5-nano?
 
 **Considered alternatives:**
-- YOLOv5s (45MB, 45ms, 81% mAP) - Too large for edge
+- YOLOv5s (45MB, faster, 81% mAP) - Too large for edge
 - MobileNet-SSD (20MB, 60ms, 68% mAP) - Lower accuracy
 - YOLOv8n (6MB, 70ms, 78% mAP) - Viable alternative
 
-**Decision:** YOLOv5-nano provides best size/speed/accuracy tradeoff for Arctic edge deployment where:
-- SATCOM bandwidth is limited (smaller model = faster OTA updates)
-- Power is constrained (CPU-only acceptable)
-- Accuracy requirements are moderate (surveillance, not medical)
+**Decision:** YOLOv5-nano provides best size/speed/accuracy tradeoff for bandwidth-constrained deployment where:
+- Model size matters (OTA updates over limited bandwidth)
+- CPU-only operation is acceptable
+- Moderate accuracy is sufficient (surveillance, not medical/critical)
 
 ### Why FastAPI?
 
-- **Async support:** Ready for WebSocket integration (Module 3)
-- **Auto docs:** Built-in Swagger UI at `/docs`
-- **Performance:** Comparable to Go/Node.js
-- **Pythonic:** Fast development, easy maintenance
+- **Async support:** Ready for WebSocket integration (future modules)
+- **Auto documentation:** Built-in Swagger UI at `/docs`
+- **Performance:** Comparable to Go/Node.js for HTTP workloads
+- **Python ecosystem:** Seamless ML model integration
+- **Development speed:** Fast iteration, easy maintenance
 
 ### Architecture Choices
 
 **Stateless Design:**
-- Each request independent (horizontal scaling ready)
+- Each request is independent (horizontal scaling ready)
 - No session management (simpler deployment)
 - Model loaded once at startup (fast inference)
 
-**Mock GPS Integration:**
-- Simulates Arctic multi-sensor deployment
-- Provides realistic operational data structure
-- Easy to swap for real GPS when deployed
+**Operational Metadata:**
+- GPS coordinates for geolocation
+- Node IDs for multi-sensor identification
+- Timestamps for event correlation
+- Designed for distributed sensor networks
 
-## Arctic/Remote Considerations
+**Standalone Operation:**
+- No external API calls during inference
+- No cloud dependencies
+- Continues operating during connectivity loss
+- Results can be queued for later transmission (Module 2)
+
+## Edge Deployment Considerations
 
 ### Bandwidth Constraints
-- **Problem:** SATCOM links often <1Mbps
-- **Solution:** Send 1KB detection JSON, not 500KB image
-- **Savings:** 500x bandwidth reduction
+
+**Challenge:** SATCOM links in remote areas often provide 1-5 Mbps shared bandwidth
+
+**Approach:**
+- Process data locally at the edge
+- Transmit detection metadata only (~1KB)
+- Avoid sending raw imagery (~500KB)
+- **Result:** 500x bandwidth reduction enables multi-sensor deployment
+
+### CPU-Only Architecture
+
+**Characteristic:** No GPU required for inference
+
+**Implications:**
+- Deployable on COTS hardware (Raspberry Pi, Jetson, NUC)
+- Lower power consumption vs GPU-based systems
+- Suitable for battery/solar powered edge nodes
+- Simpler hardware requirements and maintenance
+
+**Note:** Actual power consumption testing planned for field deployment phase.
 
 ### Intermittent Connectivity
-- **Problem:** Connections drop frequently
-- **Solution:** Standalone inference, queue results (Module 2)
-- **Benefit:** Continue operation during outages
 
-### Power Limitations
-- **Problem:** Solar/battery powered edge nodes
-- **Solution:** CPU-optimized model, no GPU required
-- **Benefit:** ~10W vs ~200W power draw
+**Design Principle:** Edge-first architecture
 
-### Temperature Extremes
-- **Problem:** Arctic: -40°C to +20°C
-- **Solution:** Containerized deployment, hardware-agnostic
-- **Benefit:** Deploy on ruggedized edge computers
+**Characteristics:**
+- Local inference continues during network outages
+- No cloud dependency for core detection functionality
+- Detections can be queued for later transmission
+- Resilient queue system planned (Module 2)
+
+## Bandwidth-Constrained Environments
+
+This implementation is designed for environments where:
+- Satellite communications provide limited bandwidth
+- Multiple sensors share network capacity
+- Connectivity is intermittent or unreliable
+- Real-time decisions require local processing
+
+**Key Insight:** By moving inference to the edge and transmitting only detection metadata, we enable real-time surveillance in bandwidth-constrained environments that would otherwise be impractical.
 
 ## Next Steps
 
-### Optimization Priorities
-- [ ] Convert to ONNX for 2x speed improvement
-- [ ] Add batch processing for multiple images
-- [ ] Implement confidence thresholding by class
-- [ ] Add detection result caching
+### Immediate (This Week)
+- [ ] Deploy to production environment
+- [ ] Conduct performance benchmarking
+- [ ] Measure actual inference times
+- [ ] Validate bandwidth characteristics
 
-### Integration Work
-- [ ] Connect to Module 2 (Queue System)
-- [ ] Add health metrics for monitoring
-- [ ] Implement graceful degradation
-- [ ] Add detection result filtering
+### Integration (Module 2)
+- [ ] Resilient queue system for intermittent connectivity
+- [ ] Network failure handling and retry logic
+- [ ] Detection result persistence
+- [ ] Multi-node coordination
 
-### Deployment Enhancements
+### Optimization (Future)
+- [ ] ONNX conversion for potential 2x speed improvement
+- [ ] Batch processing for multiple images
+- [ ] Confidence thresholding by object class
+- [ ] Detection result caching
+
+### Deployment Enhancements (Future)
 - [ ] Kubernetes deployment manifests
-- [ ] Cloudflare Workers AI deployment
 - [ ] ARM64 optimization for edge devices
 - [ ] Multi-architecture Docker builds
+- [ ] Field deployment testing in actual constrained environments
 
 ## Troubleshooting
 
 ### Model Download Issues
 ```bash
-# Pre-download model
+# Pre-download model manually
 python -c "import torch; torch.hub.load('ultralytics/yolov5', 'yolov5n')"
 ```
 
@@ -240,19 +300,19 @@ python -c "import torch; torch.hub.load('ultralytics/yolov5', 'yolov5n')"
 # Reduce max detections
 export MAX_DETECTIONS=50
 
-# Use smaller image size
-# Resize images before inference
+# Check current memory usage
+docker stats sentinel-edge
 ```
 
 ### Slow Inference
 ```bash
-# Check device
+# Check which device is being used
 curl http://localhost:8000/health | jq '.model.device'
 
-# If CPU is slow, consider:
-# - ONNX conversion
-# - TensorRT optimization (if GPU available)
-# - Smaller input size
+# For optimization:
+# - Consider ONNX conversion
+# - Reduce input image size
+# - Profile with torch.profiler
 ```
 
 ## File Structure
@@ -263,39 +323,42 @@ edge-inference/
 │   ├── __init__.py
 │   ├── api.py              # FastAPI application
 │   ├── inference.py        # Core inference logic
-│   ├── utils.py            # Helper functions
-│   └── config.py           # Configuration
+│   ├── utils.py            # Helper functions (GPS, formatting)
+│   └── config.py           # Configuration management
 ├── tests/
 │   └── test_inference.py   # Unit tests
-├── models/                 # Pre-downloaded models (optional)
-├── Dockerfile
-├── requirements.txt
-└── README.md
+├── Dockerfile              # Container definition
+├── requirements.txt        # Python dependencies
+└── README.md              # This file
 ```
 
 ## Dependencies
 
+Core dependencies:
 ```txt
-torch>=2.0.0
-torchvision>=0.15.0
-ultralytics>=8.0.0
-fastapi>=0.104.0
-uvicorn[standard]>=0.24.0
-python-multipart>=0.0.6
-pillow>=10.0.0
-opencv-python>=4.8.0
-pydantic-settings>=2.0.0
-pytest>=7.4.0
-pytest-asyncio>=0.21.0
+torch>=2.0.0               # ML framework
+torchvision>=0.15.0        # Computer vision utilities
+ultralytics>=8.0.0         # YOLOv5 implementation
+fastapi>=0.104.0           # Web framework
+uvicorn[standard]>=0.24.0  # ASGI server
+python-multipart>=0.0.6    # File upload support
+pillow>=10.0.0             # Image processing
+opencv-python>=4.8.0       # Computer vision
+pydantic-settings>=2.0.0   # Configuration management
 ```
+
+See `requirements.txt` for complete dependency list.
 
 ## Contributing
 
-This module is part of the Sentinel project. For overall architecture, see [../docs/architecture.md](../docs/architecture.md).
+This module is part of the Sentinel project - a distributed edge surveillance system designed for bandwidth-constrained, intermittently-connected environments.
+
+For overall system architecture, see [../docs/architecture.md](../docs/architecture.md).
 
 ## License
 
 MIT License - See LICENSE file in project root.
-```
 
 ---
+
+**Project Context:** This edge inference engine was developed as part of a submission to DND's Polar Paradigms 2045 contest, exploring edge computing approaches for Arctic and remote operations where bandwidth and connectivity constraints are significant operational factors.
